@@ -17,9 +17,9 @@
 
 Диаграммы описывают целевое состояние по спецификациям [`01-currency-exchange.md`](../specs/01-currency-exchange.md),
 [`02-weather.md`](../specs/02-weather.md), [`03-joke.md`](../specs/03-joke.md), [`04-dog.md`](../specs/04-dog.md) и пользовательским сценариям из [`docs/use-cases/user/`](../use-cases/user/).
-Предыдущие версии — в [`archive/`](./archive/): `v1` — эхо-бот, конвертация только в рубли; `v2` — один общий presenter; `v3` — токен в `token.mjs`, настройки из `process.env`; `v4` — только локальный запуск через ngrok, конфигурация отдельным контейнером; `v5` — без `/joke` и `/dog`; `v6` — без `/joke_categories`.
+Предыдущие версии — в [`archive/`](./archive/): `v1` — эхо-бот, конвертация только в рубли; `v2` — один общий presenter; `v3` — токен в `token.mjs`, настройки из `process.env`; `v4` — только локальный запуск через ngrok, конфигурация отдельным контейнером; `v5` — без `/joke` и `/dog`; `v6` — без `/joke_categories`; `v7` — Supabase Edge Functions вместо Node.js и Hono: две функции, установка вебхука отдельным endpoint, presentation на TypeScript.
 
-Дополнительно к трём уровням есть **диаграммы развёртывания** — по одной на окружение: локальная разработка и продакшен на render.com.
+Дополнительно к трём уровням есть **диаграммы развёртывания** — по одной на окружение: локальная разработка и продакшен в Supabase.
 
 ---
 
@@ -42,17 +42,17 @@
 
 ## Уровень 2. Container
 
-Из каких частей состоит система в продакшене (render.com).
+Из каких частей состоит система в продакшене (хостинг Supabase).
 
 Диаграмма: [`02-container.puml`](./02-container.puml)
 
 **Что важно:**
 
-- Система — один контейнер: Node.js-приложение, развёрнутое как web service на Render. Telegram шлёт вебхук на его публичный адрес `*.onrender.com`.
+- Система — две edge-функции в одном проекте Supabase: `telegram-bot` принимает вебхук и обрабатывает команды, `telegram-webhook` один раз регистрирует вебхук в Telegram. Обе — Supabase Edge Functions на Deno 2 и TypeScript.
+- Telegram шлёт `POST` на `https://<project-ref>.supabase.co/functions/v1/telegram-bot`; секрет приходит в заголовке `X-Telegram-Bot-Api-Secret-Token`, запросы без него получают `404`.
+- Вебхук регистрируется не при старте (у edge-функции нет старта), а вызовом `telegram-webhook`: адрес и секрет он берёт из секретов `TELEGRAM_WEBHOOK_URL` и `TELEGRAM_WEBHOOK_SECRET`, токен — из `TELEGRAM_BOT_TOKEN`.
 - Туннель ngrok нужен только при локальной разработке, поэтому на этой диаграмме его нет (см. [`04-deployment-local.puml`](./04-deployment-local.puml)).
-- Переменные окружения не показаны: это настройки контейнера, а не отдельная часть системы.
-- При старте приложение само вызывает `setWebhook` с адресом `PUBLIC_URL + /telegram/webhook` и случайным секретом.
-- Секрет приходит в заголовке `X-Telegram-Bot-Api-Secret-Token` каждого вебхука: запросы без него получают `404`.
+- Переменные окружения и секреты не показаны: это настройки функций, а не отдельная часть системы.
 - Курс запрашивается сразу для пары валют: `GET /v2/rate/{из}/{в}`.
 - Погода запрашивается с `lang=ru` и ключом `WEATHER_API_KEY`; ключ не попадает ни в репозиторий, ни в логи.
 - Шутка запрашивается всегда в безопасном режиме: `GET /joke/{категория}?safe-mode`, без категории — `Any`. Неизвестную категорию сервис возвращает как `error: true` в теле — это ожидаемое «не найдено», а не сбой.
@@ -63,7 +63,7 @@
 
 ## Уровень 3. Component
 
-Из каких модулей состоит контейнер «Приложение бота». Модули сгруппированы по слоям чистой архитектуры;
+Из каких модулей состоит функция `telegram-bot`. Модули сгруппированы по слоям чистой архитектуры;
 зависимости (импорты) направлены сверху вниз: **presentation → application → adapters**.
 Одно исключение — presenter'ы: тексты разбиты по сценариям (`xxxPresenter`), и каждый сценарий (`xxxUseCase`) сам импортирует свой presenter из presentation.
 Тексты — часть презентации, а решение, какой ответ, кому и когда отправить, — бизнес-логика, завязанная на Telegram, поэтому она остаётся в application.
@@ -71,8 +71,8 @@
 
 Общая диаграмма со всеми сценариями получалась слишком тяжёлой, поэтому уровень разбит на диаграммы по пользовательским сценариям.
 Одна диаграмма — один файл из [`docs/use-cases/user/`](../use-cases/user/): `03-component-<имя файла сценария>.puml`.
-На каждой — общая часть (`index.mjs`, `httpServer`, `telegramRouter`, `telegramApiClient`, Telegram) и модули только этого сценария: use case, его presenter и нужный адаптер.
-Вебхук на диаграммах идёт сразу от Telegram к `httpServer`; что стоит между ними (Render или ngrok) — на диаграммах развёртывания.
+На каждой — общая часть (`index.ts`, `httpServer`, `telegramRouter`, `telegramApiClient`, Telegram) и модули только этого сценария: use case, его presenter и нужный адаптер.
+Вебхук на диаграммах идёт сразу от Telegram к `httpServer`; платформа (Supabase, ngrok) и регистрация вебхука — на диаграммах развёртывания и уровня 2.
 
 | Пользовательский сценарий | Диаграмма |
 | --- | --- |
@@ -86,12 +86,13 @@
 
 **Как обрабатывается сообщение** (на примере `/weather Москва`):
 
-1. Telegram присылает POST на `/telegram/webhook` (в продакшене через Render, локально через ngrok).
-2. Middleware в `telegramRouter` сверяет секрет из заголовка с `webhookSecret`.
-3. Обработчик маршрута пропускает обновления без нового сообщения (например, отредактированное) — без ответа пользователю.
-4. Из первого слова выделяется команда: регистр не важен, суффикс `@имя_бота` отбрасывается. Город — весь текст после команды (`Нижний Новгород`). Вызывается `showWeatherUseCase.execute({ chatId, city })`.
-5. `showWeatherUseCase.execute` проверяет город, запрашивает погоду через `weatherApiClient`, берёт нужный текст у `showWeatherPresenter` (`weather`, `noCity`, `notFound`, `serviceError`) и отправляет его через `telegramApiClient.sendMessage`.
-6. Маршрут всегда возвращает Telegram `{ ok: true }`, чтобы сообщение не пришло повторно.
+1. Telegram присылает POST на `/functions/v1/telegram-bot` (в продакшене напрямую, локально — через ngrok).
+2. `httpServer.fetch` на `GET` отвечает health-check'ом, на `POST` передаёт запрос в `telegramRouter`, на остальные методы — `405`.
+3. `telegramRouter` сверяет секрет из заголовка с `config.telegram.webhookSecret`; при несовпадении — `404`.
+4. Обновления без нового сообщения (например, отредактированное) пропускаются — без ответа пользователю.
+5. Из первого слова выделяется команда: регистр не важен, суффикс `@имя_бота` отбрасывается. Город — весь текст после команды (`Нижний Новгород`). Вызывается `showWeatherUseCase.execute({ chatId, city })`.
+6. `showWeatherUseCase.execute` проверяет город, запрашивает погоду через `weatherApiClient`, берёт нужный текст у `showWeatherPresenter` (`weather`, `noCity`, `notFound`, `serviceError`) и отправляет его через `telegramApiClient.sendMessage`.
+7. Обработчик всегда возвращает Telegram `{ ok: true }`, чтобы сообщение не пришло повторно.
 
 | Команда | Сценарий | Presenter и его тексты | Внешний сервис | Пользовательский сценарий |
 | --- | --- | --- | --- | --- |
@@ -113,39 +114,44 @@
 **Сценарий `/dog`:** `showDogPhotoUseCase` получает адрес картинки у `dogApiClient` и отправляет её через `telegramApiClient.sendPhoto`. Ошибки различаются:
 сервис фото не ответил — `serviceError`; адрес получен, но Telegram отклонил `sendPhoto` — `sendError`. Оба текста уходят через `sendMessage`.
 
-**Настройки** на диаграммах не показаны. Значения берутся из переменных окружения: локально — из `.env`, на Render — из настроек сервиса.
-[`../../src/config.mjs`](../../src/config.mjs) читает `process.env` и экспортирует один объект `config` с группами по сервисам; каждый модуль импортирует его сам.
-Для новых сервисов нужны группы `config.jokeApi` и `config.dogApi` с `apiUrl` — ключей у них нет, новых переменных в `.env` не появляется.
-Секрет вебхука в конфиге не хранится: `telegramRouter` генерирует его заново при каждом запуске.
+**Настройки** на диаграммах не показаны. Значения берутся из переменных окружения: локально — из `supabase/functions/.env` (или `--env-file`), в облаке — из секретов проекта (`supabase secrets set ...`).
+[`../../src/config.ts`](../../src/config.ts) читает `Deno.env` и экспортирует один объект `config` с группами по сервисам; каждый модуль импортирует его сам.
+Обязательные переменные: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_URL`, `TELEGRAM_WEBHOOK_SECRET`, `WEATHER_API_KEY`; если какой-то нет, функция не стартует и пишет в лог, каких имён не хватает.
+Для новых сервисов нужны группы `config.jokeApi` и `config.dogApi` с `apiUrl` — ключей у них нет, новых переменных не появляется.
+Секрет вебхука не генерируется при запуске: он приходит из `TELEGRAM_WEBHOOK_SECRET`, и его же `telegram-webhook` передаёт в Telegram как `secret_token`, а `telegramRouter` сверяет с заголовком.
 
 ---
 
 ## Диаграммы развёртывания
 
-Дополнительный вид, а не уровень C4: где запускается контейнер «Приложение бота» в каждом окружении.
+Дополнительный вид, а не уровень C4: где запускаются функции из уровня 2 в каждом окружении.
 
 | Окружение | Диаграмма |
 | --- | --- |
 | Локальная разработка | [`04-deployment-local.puml`](./04-deployment-local.puml) |
-| Продакшен, render.com | [`04-deployment-production.puml`](./04-deployment-production.puml) |
+| Продакшен, Supabase | [`04-deployment-production.puml`](./04-deployment-production.puml) |
 
 **Что важно — локально:**
 
-- Приложение запускается на машине разработчика: `npm start` (или `npm run debug`), слушает `localhost:3000`.
-- Telegram не может достучаться до `localhost`, поэтому рядом запущен ngrok (`npm run tunnel`): публичный адрес `*.ngrok-free.dev` указывается в `PUBLIC_URL`.
-- Запрос идёт Telegram → ngrok cloud → ngrok agent → приложение.
+- Функции запускаются на машине разработчика: `supabase start`, затем `supabase functions serve` (нужен Docker — edge runtime работает в контейнере), слушают `localhost:54321`.
+- Telegram не может достучаться до `localhost`, поэтому рядом запущен ngrok (`ngrok http 54321`): публичный адрес `*.ngrok-free.dev` указывается в `TELEGRAM_WEBHOOK_URL`.
+- Запрос идёт Telegram → ngrok cloud → ngrok agent → edge-функция на `localhost:54321`.
+- Вебхук ставит `telegram-webhook`: один `GET` после запуска, адрес и секрет — из секретов.
 
 **Что важно — продакшен:**
 
-- Инфраструктура описана в [`render.yaml`](../../render.yaml) (Blueprint): web service на Node.js 26, сборка `npm ci` (ровно версии из `package-lock.json`), запуск `npm start`.
-- Render сам даёт HTTPS-адрес `*.onrender.com` (он и есть `PUBLIC_URL`) и задаёт `PORT`; его прокси на диаграмме не показан — это внутренняя часть платформы.
-- Бесплатный план, один экземпляр: после ~15 минут без запросов сервис засыпает, первый вебхук будит его с задержкой.
+- Две edge-функции в одном проекте Supabase (`telegram-bot`, `telegram-webhook`), рантайм Deno 2; платформа сама даёт HTTPS-адрес `<project-ref>.supabase.co/functions/v1/...` — он и есть `TELEGRAM_WEBHOOK_URL`.
+- Код бота лежит в `supabase/src`, поэтому деплой идёт с локальным бандлингом в Docker (`supabase functions deploy telegram-bot telegram-webhook`); `--use-api` импорты из родительской папки не поддерживает.
+- После деплоя один `GET` на `telegram-webhook` регистрирует вебхук; токен и секрет — в секретах проекта.
+- Бесплатный план и засыпание инстансов к edge-функциям не относятся: это свойство Render из `archive/v7`, у Supabase другой хостинг.
 - Репозиторий и автодеплой из GitHub на диаграмму не попадают: это доставка кода, а не то, что работает.
 
-**Что изменилось относительно [`archive/v6`](./archive/v6/README.md):**
+**Что изменилось относительно [`archive/v7`](./archive/v7/README.md):**
 
-- Новая команда `/joke_categories`: бот показывает категории шуток и скрывает `Dark`, в которой нет безопасных шуток. Описание команды добавлено в [`03-joke.md`](../specs/03-joke.md) (FR-5).
-- Новая компонентная диаграмма [`03-component-uc-joke-categories.puml`](./03-component-uc-joke-categories.puml) — свой use case и presenter, адаптер тот же (`jokeApiClient`).
-- У `jokeApiClient` появился метод `getCategories`; на уровнях 1 и 2 у JokeAPI добавлен запрос `GET /categories`.
-- Список команд (`getCommandListPresenter.commandList`) дополнен `/joke_categories`. Приветствие не менялось: в примерах `/joke_categories` нет.
-- Диаграммы развёртывания не изменились.
+- Node.js 26 и Hono заменены на Supabase Edge Functions (Deno 2, TypeScript); Render в продакшене больше нет — функции живут в проекте Supabase.
+- Точка входа: `index.mjs` с `httpServer.start()` → `index.ts`, который экспортирует `fetch` из `httpServer`.
+- `httpServer` больше не запускает сервер и не ставит вебхук: он отвечает health-check'ом на `GET`, передаёт `POST` в роутер и возвращает `405` на остальные методы.
+- `telegramRouter` работает как обработчик запроса, а не как набор маршрутов Hono; секрет берётся из общего конфига и проверяется всегда, а не генерируется в памяти при старте.
+- Новая функция `telegram-webhook`: установка вебхука отдельным `GET` после деплоя, адрес и секрет — из секретов Supabase.
+- Presentation переведён на TypeScript; настройки — `src/config.ts` на `Deno.env` вместо `src/config.mjs` и `process.env`.
+- Диаграммы развёртывания: вместо Render — Supabase и локальный Supabase stack (Docker) с ngrok.

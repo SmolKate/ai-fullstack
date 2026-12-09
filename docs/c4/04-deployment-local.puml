@@ -10,21 +10,31 @@ Person(user, "Developer", "Runs the bot locally and messages it in Telegram")
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
 System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev/v2")
 System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
+System_Ext(jokeapi, "JokeAPI", "v2.jokeapi.dev")
+System_Ext(dogapi, "Dog CEO API", "dog.ceo/api")
 
-' 2. Публичный адрес ngrok = PUBLIC_URL в .env
+' 2. Публичный адрес ngrok = TELEGRAM_WEBHOOK_URL в секретах
 Deployment_Node(ngrokCloud, "ngrok cloud", "ngrok", "Public HTTPS address *.ngrok-free.dev")
 
-Deployment_Node(laptop, "Developer machine", "macOS / Linux / Windows") {
-  Deployment_Node(ngrokAgent, "ngrok agent", "npm run tunnel", "Keeps the tunnel to ngrok cloud open")
-  Container(app, "Bot application", "Node.js 26, Hono, @hono/node-server", "npm start or npm run debug. Listens on localhost:3000, receives the Telegram webhook, routes commands and runs bot scenarios")
+Deployment_Node(laptop, "Developer machine", "macOS / Linux / Windows", "supabase start + supabase functions serve (Docker), ngrok http 54321") {
+  Deployment_Node(ngrokAgent, "ngrok agent", "ngrok http 54321", "Keeps the tunnel to ngrok cloud open")
+  Container(botFunction, "telegram-bot", "Supabase Edge Function, Deno 2, TypeScript", "Listens on localhost:54321, receives the Telegram webhook, routes commands and runs bot scenarios")
+  Container(webhookFunction, "telegram-webhook", "Supabase Edge Function, Deno 2, TypeScript", "Registers the webhook in Telegram once")
 }
 
 ' 3. Связи
-Rel(user, telegram, "Sends messages, reads replies", "Telegram client")
-Rel_D(telegram, ngrokCloud, "POST /telegram/webhook", "HTTPS")
+Rel_D(user, telegram, "Sends messages, reads replies", "Telegram client")
+Rel_D(telegram, ngrokCloud, "POST /functions/v1/telegram-bot", "HTTPS")
 Rel_D(ngrokCloud, ngrokAgent, "Forwards the request", "ngrok tunnel")
-Rel_D(ngrokAgent, app, "Forwards the request", "HTTP, localhost:3000")
-Rel(app, telegram, "setWebhook, sendMessage", "HTTPS, JSON")
-Rel(app, frankfurter, "GET /rate/{from}/{to}", "HTTPS, JSON")
-Rel(app, weather, "GET /current.json", "HTTPS, JSON")
+Rel_D(ngrokAgent, botFunction, "Forwards the request", "HTTP, localhost:54321")
+Rel_D(user, webhookFunction, "GET once after start", "HTTPS")
+Rel_U(webhookFunction, telegram, "setWebhook(url, secret_token)", "HTTPS, JSON")
+Rel_U(botFunction, telegram, "sendMessage, sendPhoto", "HTTPS, JSON")
+Rel_D(botFunction, frankfurter, "GET /rate/{from}/{to}", "HTTPS, JSON")
+Rel_D(botFunction, weather, "GET /current.json", "HTTPS, JSON")
+Rel_D(botFunction, jokeapi, "GET /joke/{category|Any}?safe-mode, GET /categories", "HTTPS, JSON")
+Rel_D(botFunction, dogapi, "GET /breeds/image/random", "HTTPS, JSON")
+
+' Внутри машины: сверху ngrok agent, под ним Telegram Bot и Telegram Webhook в одном ряду
+Lay_R(botFunction, webhookFunction)
 @enduml

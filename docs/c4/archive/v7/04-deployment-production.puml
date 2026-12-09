@@ -1,0 +1,25 @@
+@startuml C4_Deployment
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Deployment.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Deployment — Telegram bot (production, render.com)
+
+' 1. Пользователь и внешние системы: чужие API, не наши контейнеры
+Person(user, "User", "Messages the bot in Telegram")
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev/v2")
+System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
+
+' 2. Render, описан в render.yaml (Blueprint)
+Deployment_Node(render, "Render", "Web service, free plan, 1 instance", "render.yaml: build npm ci, start npm start. Sleeps after ~15 min without requests") {
+  Container(app, "Bot application", "Node.js 26, Hono, @hono/node-server", "Receives the Telegram webhook, routes commands and runs bot scenarios")
+}
+
+' 3. Связи
+Rel(user, telegram, "Sends messages, reads replies", "Telegram client")
+Rel_D(telegram, app, "POST /telegram/webhook", "HTTPS, *.onrender.com")
+Rel(app, telegram, "setWebhook, sendMessage", "HTTPS, JSON")
+Rel(app, frankfurter, "GET /rate/{from}/{to}", "HTTPS, JSON")
+Rel(app, weather, "GET /current.json", "HTTPS, JSON")
+@enduml

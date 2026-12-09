@@ -8,7 +8,7 @@ Rules for agents and people who create or edit the diagrams in this folder.
 - If there are many scenarios and the level 3 diagram gets heavy, it may be split into files
   `03-component-<scenario file name>.puml`, one per file in `docs/use-cases/user/`
   (`uc-show-weather.puml` → `03-component-uc-show-weather.puml`). The single `03-component.puml` is then removed.
-  Each such diagram shows the shared part (`index.mjs`, `httpServer`, `telegramRouter`, `telegramApiClient`, Telegram)
+  Each such diagram shows the shared part (`index.ts`, `httpServer`, `telegramRouter`, `telegramApiClient`, Telegram)
   plus only this scenario's modules: its use case, its presenter and the external adapters it uses.
   The README links every file in a table "scenario → diagram".
 - Deployment diagrams are a supplementary view, not a C4 level, but their files go after the levels with the `04-` prefix:
@@ -56,36 +56,37 @@ title Level N. <Level> — <what is shown>
 **Level 1. Context** — the bot as a single system (`System`), the user (`Person`) and external services (`System_Ext`).
 No technical details inside the bot.
 
-**Level 2. Container** — the runnable parts inside a `System_Boundary`, **as in production** (Render).
-Now it is one container, the Node.js application. Each container states its technology: `"Node.js 26, Hono, @hono/node-server"`.
+**Level 2. Container** — the runnable parts inside a `System_Boundary`, **as in production** (Supabase).
+Now it is two containers, the edge functions `telegram-bot` and `telegram-webhook`. Each container states its technology: `"Supabase Edge Function, Deno 2, TypeScript"`.
+An `Operator` (`Person`) calls `telegram-webhook` once after a deploy: it registers the webhook in Telegram.
 The ngrok tunnel is a local development tool: it is shown only on `04-deployment-local.puml`.
 
 **Level 3. Component** — the application's modules inside a `Container_Boundary`:
 
 - Layers are nested `Boundary(presentation | application | adapters, ...)`, ordered
   **presentation → application → adapters** from top to bottom, as in the project's architecture rules.
-- `index.mjs` is a separate component inside the container, outside the layers.
+- `index.ts` is a separate component inside the container, outside the layers.
 - A component is named the same as the object in code: `httpServer`, `telegramRouter`, `startBotUseCase`, `telegramApiClient`.
 - The `application` layer has one component per user scenario file in `docs/use-cases/user/`
   (`uc-start-bot` → `startBotUseCase`), as in the code: each is a separate object with the `execute` method.
   The technology is `"Object, execute()"`, the description starts with the file name.
-- A component's technology says what kind of module it is: `"Object, Hono"`, `"Object, fetch"`, `"Entry point"`.
-- The description says what the module does, or lists its methods: `"setWebhook, sendMessage"`.
+- A component's technology says what kind of module it is: `"Object, fetch"`, `"Entry point"`.
+- The description says what the module does, or lists its methods: `"sendMessage, sendPhoto"`.
 - External systems are `System_Ext`, with the API address in the description: `"api.telegram.org"`.
-  The webhook arrow goes straight `telegram → httpServer`: the proxy in front of the app (Render, ngrok)
-  belongs to the deployment diagrams.
-- Pure helper functions (`helpers.mjs`) are not shown on the diagram, to keep it uncluttered.
+  The webhook arrow goes straight `telegram → httpServer`: the platform in front of the function (Supabase, ngrok)
+  and the webhook registration belong to level 2 and the deployment diagrams.
+- Pure helper functions (`helpers.ts`) are not shown on the diagram, to keep it uncluttered.
 
-**Environment variables and `src/config.mjs` are not shown on any diagram**: not as a container, not as a component,
+**Environment variables and `src/config.ts` are not shown on any diagram**: not as a container, not as a component,
 and with no arrows to them. They are the application's settings, not a separate runnable part or module.
 
 **Deployment** (supplementary, `C4_Deployment`) — where the containers from level 2 run in one environment:
 
 - Title: `Deployment — Telegram bot (<environment>)`, no level number.
-- One `Deployment_Node` per host (`Render`, `Developer machine`), with no nested nodes for the runtime or the service:
-  the Node.js version goes into the container's technology, plan and commands into the node's description.
+- One `Deployment_Node` per host (`Supabase`, `Developer machine`), with no nested nodes for the runtime or the service:
+  the Deno version goes into the container's technology, plan and commands into the node's description.
   The application is a `Container` directly inside that node.
-- The platform's internal proxy (Render) is not shown: Telegram → application directly.
+- The platform's internal proxy (Supabase) is not shown: Telegram → application directly.
   ngrok is shown on the local diagram (cloud and agent as `Deployment_Node`s): it is a separate tool we run ourselves.
 - Third-party APIs are `System_Ext` outside all nodes.
 - No Git repository, no CI/CD, no environment variables.
@@ -93,8 +94,8 @@ and with no arrows to them. They are the application's settings, not a separate 
 ## Relationships
 
 - **Relationships must match the code.** Before drawing an arrow, check in the code who actually calls whom.
-  Example: the webhook request reaches the port of the Node server started by `httpServer`, and only `httpServer.app`
-  passes `/telegram/*` on to `telegramRouter.app`. So the arrow goes `telegram → httpServer`, not `telegram → telegramRouter`.
+  Example: Supabase calls the function's `fetch`, and only `httpServer.fetch` passes `POST` requests
+  on to `telegramRouter.handle`. So the arrow goes `telegram → httpServer`, not `telegram → telegramRouter`.
 - An arrow points from the caller to the callee.
 - The label says what is passed or called: a method name (`sendMessage(chatId, text)`), an HTTP request
   (`GET /current.json`) or a short phrase. Keep labels short.

@@ -3,23 +3,37 @@
 
 LAYOUT_WITH_LEGEND()
 
-title Deployment — Telegram bot (production, render.com)
+title Deployment — Telegram bot (production, supabase.com)
 
-' 1. Пользователь и внешние системы: чужие API, не наши контейнеры
+' Колонка сверху вниз: люди → Telegram → наши функции → остальные API.
+' Локальный запуск — на 04-deployment-local.puml
 Person(user, "User", "Messages the bot in Telegram")
-System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
-System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev/v2")
-System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
+Person(operator, "Operator", "Registers the webhook after a deploy")
 
-' 2. Render, описан в render.yaml (Blueprint)
-Deployment_Node(render, "Render", "Web service, free plan, 1 instance", "render.yaml: build npm ci, start npm start. Sleeps after ~15 min without requests") {
-  Container(app, "Bot application", "Node.js 26, Hono, @hono/node-server", "Receives the Telegram webhook, routes commands and runs bot scenarios")
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+
+' 2. Хостинг Supabase: две edge-функции в одном проекте
+Deployment_Node(supabase, "Supabase", "Hosted project, Edge Functions runtime (Deno)") {
+  Container(botFunction, "telegram-bot", "Supabase Edge Function, Deno 2, TypeScript", "Receives the Telegram webhook, routes commands and runs bot scenarios")
+  Container(webhookFunction, "telegram-webhook", "Supabase Edge Function, Deno 2, TypeScript", "Registers the webhook in Telegram once after a deploy")
 }
 
+System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev/v2")
+System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
+System_Ext(jokeapi, "JokeAPI", "v2.jokeapi.dev")
+System_Ext(dogapi, "Dog CEO API", "dog.ceo/api")
+
 ' 3. Связи
-Rel(user, telegram, "Sends messages, reads replies", "Telegram client")
-Rel_D(telegram, app, "POST /telegram/webhook", "HTTPS, *.onrender.com")
-Rel(app, telegram, "setWebhook, sendMessage", "HTTPS, JSON")
-Rel(app, frankfurter, "GET /rate/{from}/{to}", "HTTPS, JSON")
-Rel(app, weather, "GET /current.json", "HTTPS, JSON")
+Rel_D(user, telegram, "Sends messages, reads replies", "Telegram client")
+Rel_D(operator, webhookFunction, "GET once after deploy", "HTTPS")
+Rel_D(telegram, botFunction, "POST /functions/v1/telegram-bot", "HTTPS, <project-ref>.supabase.co")
+Rel_U(webhookFunction, telegram, "setWebhook(url, secret_token)", "HTTPS, JSON")
+Rel_U(botFunction, telegram, "sendMessage, sendPhoto", "HTTPS, JSON")
+Rel_D(botFunction, frankfurter, "GET /rate/{from}/{to}", "HTTPS, JSON")
+Rel_D(botFunction, weather, "GET /current.json", "HTTPS, JSON")
+Rel_D(botFunction, jokeapi, "GET /joke/{category|Any}?safe-mode, GET /categories", "HTTPS, JSON")
+Rel_D(botFunction, dogapi, "GET /breeds/image/random", "HTTPS, JSON")
+
+' Telegram Bot и Telegram Webhook — в одном ряду
+Lay_R(botFunction, webhookFunction)
 @enduml

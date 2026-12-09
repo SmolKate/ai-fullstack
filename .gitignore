@@ -55,6 +55,7 @@ coverage/
 # =========================
 # Editors & OS
 # =========================
+.agents/*
 .DS_Store
 ._*
 Thumbs.db

@@ -6,16 +6,17 @@ LAYOUT_WITH_LEGEND()
 title Level 3. Component — uc-show-dog-photo
 
 ' Общая часть всех сценариев: Telegram, запуск и приём вебхука.
-' В продакшене вебхук приходит через Render (см. 04-deployment-production.puml)
+' Вебхук приходит напрямую от Telegram на адрес edge-функции; регистрирует его
+' отдельная функция telegram-webhook (уровень 2), см. 04-deployment-production.puml
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
 System_Ext(dogapi, "Dog CEO API", "dog.ceo/api")
 
-Container_Boundary(app, "Bot application (Node.js, Hono)") {
-  Component(index, "index.mjs", "Entry point", "Imports httpServer and calls httpServer.start()")
+Container_Boundary(app, "telegram-bot (Supabase Edge Function, Deno)") {
+  Component(index, "index.ts", "Entry point", "Exports fetch from httpServer")
 
   Boundary(presentation, "presentation") {
-    Component(httpServer, "httpServer", "Object, Hono + @hono/node-server", "Mounts route groups, returns 404 for unknown paths, starts the server and sets the webhook")
-    Component(telegramRouter, "telegramRouter", "Object, Hono", "Checks the webhook secret, ignores updates without a new message, parses the command (any case, without @bot) and its arguments, calls the matching scenario. Webhook secret is generated in memory on startup")
+    Component(httpServer, "httpServer", "Object, fetch", "Health check on GET, passes POST to telegramRouter, 405 for other methods")
+    Component(telegramRouter, "telegramRouter", "Object, fetch", "Checks the webhook secret from config, ignores updates without a new message, parses the command (any case, without @bot) and its arguments, calls the matching scenario")
     ' Тексты ответов сценария. У фото подписи нет, поэтому здесь только тексты ошибок
     Component(presenter, "showDogPhotoPresenter", "Object", "serviceError, sendError")
   }
@@ -27,16 +28,15 @@ Container_Boundary(app, "Bot application (Node.js, Hono)") {
   }
 
   Boundary(adapters, "adapters") {
-    Component(telegramApiClient, "telegramApiClient", "Object, fetch", "setWebhook, sendMessage, sendPhoto")
+    Component(telegramApiClient, "telegramApiClient", "Object, fetch", "sendMessage, sendPhoto")
     Component(dogApiClient, "dogApiClient", "Object, fetch", "getRandomImageUrl()")
   }
 }
 
-Rel_D(index, httpServer, "start()")
+Rel_D(index, httpServer, "fetch")
 ' Telegram — внизу, в одном ряду с внешними API
-Rel_U(telegram, httpServer, "POST /telegram/webhook", "HTTPS")
-Rel_D(httpServer, telegramRouter, "Passes /telegram/* requests, reads webhookSecret")
-Rel_D(httpServer, telegramApiClient, "setWebhook(url, secret)")
+Rel_U(telegram, httpServer, "POST /functions/v1/telegram-bot", "HTTPS")
+Rel_D(httpServer, telegramRouter, "Passes POST requests")
 Rel_D(telegramRouter, useCase, "/dog")
 ' Единственный импорт снизу вверх: сценарий → свой presenter
 Rel_U(useCase, presenter, "error text")
@@ -44,7 +44,7 @@ Rel_U(useCase, presenter, "error text")
 Rel_D(useCase, telegramApiClient, "sendPhoto, sendMessage")
 Rel_D(useCase, dogApiClient, "getRandomImageUrl()")
 Rel_D(dogApiClient, dogapi, "GET /breeds/image/random", "HTTPS, JSON")
-Rel_D(telegramApiClient, telegram, "POST /setWebhook, /sendMessage, /sendPhoto", "HTTPS, JSON")
+Rel_D(telegramApiClient, telegram, "POST /sendMessage, /sendPhoto", "HTTPS, JSON")
 
 ' Слои друг под другом: presentation → application → adapters
 Lay_D(index, presentation)

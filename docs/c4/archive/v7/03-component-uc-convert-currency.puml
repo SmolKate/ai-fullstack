@@ -1,0 +1,55 @@
+@startuml C4_Component
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Level 3. Component — uc-convert-currency
+
+' Общая часть всех сценариев: Telegram, запуск и приём вебхука.
+' В продакшене вебхук приходит через Render (см. 04-deployment-production.puml)
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev/v2")
+
+Container_Boundary(app, "Bot application (Node.js, Hono)") {
+  Component(index, "index.mjs", "Entry point", "Imports httpServer and calls httpServer.start()")
+
+  Boundary(presentation, "presentation") {
+    Component(httpServer, "httpServer", "Object, Hono + @hono/node-server", "Mounts route groups, returns 404 for unknown paths, starts the server and sets the webhook")
+    Component(telegramRouter, "telegramRouter", "Object, Hono", "Checks the webhook secret, ignores updates without a new message, parses the command (any case, without @bot) and its arguments, calls the matching scenario. Webhook secret is generated in memory on startup")
+    ' Тексты ответов сценария. Только строит текст, ничего не отправляет
+    Component(presenter, "convertCurrencyPresenter", "Object", "result, badFormat, notFound, serviceError")
+  }
+
+  ' Сценарий — объект с методом execute, файл docs/use-cases/user/uc-convert-currency.puml.
+  ' Исключение из правила слоёв: сценарий сам импортирует свой presenter, берёт у него текст и отправляет ответ
+  Boundary(application, "application") {
+    Component(useCase, "convertCurrencyUseCase", "Object, execute()", "uc-convert-currency: validates amount and codes, converts by the rate")
+  }
+
+  Boundary(adapters, "adapters") {
+    Component(telegramApiClient, "telegramApiClient", "Object, fetch", "setWebhook, sendMessage, sendPhoto")
+    Component(frankfurterApiClient, "frankfurterApiClient", "Object, fetch", "getRate(from, to)")
+  }
+}
+
+Rel_D(index, httpServer, "start()")
+' Telegram — внизу, в одном ряду с внешними API
+Rel_U(telegram, httpServer, "POST /telegram/webhook", "HTTPS")
+Rel_D(httpServer, telegramRouter, "Passes /telegram/* requests, reads webhookSecret")
+Rel_D(httpServer, telegramApiClient, "setWebhook(url, secret)")
+Rel_D(telegramRouter, useCase, "/convert + amount, from, to")
+' Единственный импорт снизу вверх: сценарий → свой presenter
+Rel_U(useCase, presenter, "reply text")
+' Отправка ответа — в application
+Rel_D(useCase, telegramApiClient, "sendMessage")
+Rel_D(useCase, frankfurterApiClient, "getRate(from, to)")
+Rel_D(frankfurterApiClient, frankfurter, "GET /rate/{from}/{to}", "HTTPS, JSON")
+Rel_D(telegramApiClient, telegram, "POST /setWebhook, /sendMessage", "HTTPS, JSON")
+
+' Слои друг под другом: presentation → application → adapters
+Lay_D(index, presentation)
+Lay_D(presentation, application)
+Lay_D(application, adapters)
+' Presenter — вплотную справа от роутера
+Lay_R(telegramRouter, presenter)
+@enduml

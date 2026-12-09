@@ -5,25 +5,31 @@ LAYOUT_WITH_LEGEND()
 
 title Level 2. Container — Telegram bot (production)
 
-' Продакшен на Render. Локальный запуск через ngrok — на 04-deployment-local.puml.
-' Переменные окружения не показываем: это настройки контейнера, а не отдельная часть системы
+' Порядок сверху вниз: люди → Telegram → наши функции → остальные API.
+' Локальный запуск — на 04-deployment-local.puml.
+' Переменные окружения и секреты не показываем: это настройки функций, а не отдельная часть системы
 Person(user, "User", "Messages the bot in Telegram")
+Person(operator, "Operator", "Registers the webhook after a deploy")
 
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+
+System_Boundary(bot, "Telegram bot") {
+  Container(botFunction, "telegram-bot", "Supabase Edge Function, Deno 2, TypeScript", "Receives the Telegram webhook, routes commands and runs bot scenarios; replies with text and photos")
+  Container(webhookFunction, "telegram-webhook", "Supabase Edge Function, Deno 2, TypeScript", "Called once after a deploy: registers the bot URL and the webhook secret in Telegram")
+}
+
 System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev/v2")
 System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
 System_Ext(jokeapi, "JokeAPI", "v2.jokeapi.dev")
 System_Ext(dogapi, "Dog CEO API", "dog.ceo/api")
 
-System_Boundary(bot, "Telegram bot") {
-  Container(app, "Bot application", "Node.js 26, Hono, @hono/node-server", "Render web service: receives the Telegram webhook, routes commands and runs bot scenarios")
-}
-
-Rel(user, telegram, "Sends messages, reads replies", "Telegram client")
-Rel(telegram, app, "POST /telegram/webhook + X-Telegram-Bot-Api-Secret-Token", "HTTPS, *.onrender.com")
-Rel(app, telegram, "setWebhook, sendMessage, sendPhoto", "HTTPS, JSON")
-Rel(app, frankfurter, "GET /rate/{from}/{to}", "HTTPS, JSON")
-Rel(app, weather, "GET /current.json?key&q&lang=ru", "HTTPS, JSON")
-Rel(app, jokeapi, "GET /joke/{category|Any}?safe-mode, GET /categories", "HTTPS, JSON")
-Rel(app, dogapi, "GET /breeds/image/random", "HTTPS, JSON")
+Rel_D(user, telegram, "Sends messages, reads replies", "Telegram client")
+Rel_D(operator, webhookFunction, "GET once after deploy", "HTTPS")
+Rel_D(telegram, botFunction, "POST /functions/v1/telegram-bot + X-Telegram-Bot-Api-Secret-Token", "HTTPS")
+Rel_U(botFunction, telegram, "sendMessage, sendPhoto", "HTTPS, JSON")
+Rel_U(webhookFunction, telegram, "setWebhook(url, secret_token)", "HTTPS, JSON")
+Rel_D(botFunction, frankfurter, "GET /rate/{from}/{to}", "HTTPS, JSON")
+Rel_D(botFunction, weather, "GET /current.json?key&q&lang=ru", "HTTPS, JSON")
+Rel_D(botFunction, jokeapi, "GET /joke/{category|Any}?safe-mode, GET /categories", "HTTPS, JSON")
+Rel_D(botFunction, dogapi, "GET /breeds/image/random", "HTTPS, JSON")
 @enduml
