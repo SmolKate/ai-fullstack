@@ -1,0 +1,64 @@
+# =========================
+# Dependencies
+# =========================
+node_modules/
+.pnp
+.pnp.js
+.pnp.cjs
+
+# =========================
+# Environment & secrets
+# =========================
+.env
+.env.local
+.env.*.local
+.env.keys
+!.env.example
+*.pem
+*.key
+
+# =========================
+# Supabase CLI
+# =========================
+supabase/.temp/
+supabase/.branches/
+supabase/functions/**/node_modules/
+
+# =========================
+# Build output & caches
+# =========================
+dist/
+build/
+out/
+.cache/
+.parcel-cache/
+.npm/
+.eslintcache
+.tsbuildinfo
+
+# =========================
+# Logs
+# =========================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# =========================
+# Test / coverage
+# =========================
+coverage/
+.nyc_output/
+
+# =========================
+# Editors & OS
+# =========================
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+.vscode/*
+.idea/*
+!.vscode/extensions.json
