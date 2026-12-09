@@ -153,5 +153,5 @@
 - `httpServer` больше не запускает сервер и не ставит вебхук: он отвечает health-check'ом на `GET`, передаёт `POST` в роутер и возвращает `405` на остальные методы.
 - `telegramRouter` работает как обработчик запроса, а не как набор маршрутов Hono; секрет берётся из общего конфига и проверяется всегда, а не генерируется в памяти при старте.
 - Новая функция `telegram-webhook`: установка вебхука отдельным `GET` после деплоя, адрес и секрет — из секретов Supabase.
-- Presentation переведён на TypeScript; настройки — `src/config.ts` на `Deno.env` вместо `src/config.mjs` и `process.env`.
+- Весь `supabase/src` переведён на TypeScript — presentation, application и adapters; настройки — `src/config.ts` на `Deno.env` вместо `src/config.mjs` и `process.env`.
 - Диаграммы развёртывания: вместо Render — Supabase и локальный Supabase stack (Docker) с ngrok.

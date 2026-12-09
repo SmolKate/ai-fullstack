@@ -1,11 +1,11 @@
 import { config } from '../config.ts'
-import { startBotUseCase } from '../application/startBotUseCase.mjs'
-import { getCommandListUseCase } from '../application/getCommandListUseCase.mjs'
-import { convertCurrencyUseCase } from '../application/convertCurrencyUseCase.mjs'
-import { showWeatherUseCase } from '../application/showWeatherUseCase.mjs'
-import { tellJokeUseCase } from '../application/tellJokeUseCase.mjs'
-import { jokeCategoriesUseCase } from '../application/jokeCategoriesUseCase.mjs'
-import { showDogPhotoUseCase } from '../application/showDogPhotoUseCase.mjs'
+import { startBotUseCase } from '../application/startBotUseCase.ts'
+import { getCommandListUseCase } from '../application/getCommandListUseCase.ts'
+import { convertCurrencyUseCase } from '../application/convertCurrencyUseCase.ts'
+import { showWeatherUseCase } from '../application/showWeatherUseCase.ts'
+import { tellJokeUseCase } from '../application/tellJokeUseCase.ts'
+import { jokeCategoriesUseCase } from '../application/jokeCategoriesUseCase.ts'
+import { showDogPhotoUseCase } from '../application/showDogPhotoUseCase.ts'
 
 // Обработчик вебхука Telegram: раньше это были маршруты Hono, теперь — обычный fetch.
 // Здесь нет ни Hono, ни node-server: Supabase сам вызывает `fetch` у edge-функции.

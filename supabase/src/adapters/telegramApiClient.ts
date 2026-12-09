@@ -1,13 +1,12 @@
 import { config } from '../config.ts'
 
 // Клиент Telegram Bot API: только HTTP-запросы, без логики бота.
+// setWebhook убран: у edge-функции нет старта, вебхук регистрируется функцией telegram-webhook.
 
-// setWebhook убран: у edge-функции нет старта, вебхук регистрируется один раз
-// после деплоя вызовом Telegram API (см. presentation/httpServer.ts).
 export const telegramApiClient = {
   apiUrl: `${config.telegram.apiUrl}/bot${config.telegram.token}`,
 
-  async sendMessage(chatId, text) {
+  async sendMessage(chatId: number, text: string): Promise<void> {
     await fetch(`${this.apiUrl}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -17,7 +16,7 @@ export const telegramApiClient = {
 
   // Фото картинкой по адресу; скачивает его сам Telegram.
   // Telegram отклонил отправку — исключение, чтобы сценарий мог ответить текстом.
-  async sendPhoto(chatId, photoUrl) {
+  async sendPhoto(chatId: number, photoUrl: string): Promise<void> {
     const response = await fetch(`${this.apiUrl}/sendPhoto`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

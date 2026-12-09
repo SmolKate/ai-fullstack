@@ -1,14 +1,21 @@
-import { telegramApiClient } from '../adapters/telegramApiClient.mjs'
-import { frankfurterApiClient } from '../adapters/frankfurterApiClient.mjs'
+import { telegramApiClient } from '../adapters/telegramApiClient.ts'
+import { frankfurterApiClient, type RateLookup } from '../adapters/frankfurterApiClient.ts'
 // Исключение из правила слоёв: тексты ответов берём прямо из presentation
 import { convertCurrencyPresenter } from '../presentation/convertCurrencyPresenter.ts'
-import { parseAmount, isCurrencyCode } from './helpers.mjs'
+import { parseAmount, isCurrencyCode } from './helpers.ts'
 
 // Сценарий uc-convert-currency: /convert <сумма> <из валюты> <в валюту> по курсу Frankfurter.
 
-export const convertCurrencyUseCase = {
+export interface ConvertCurrencyArgs {
+  chatId: number
   // amount, from, to приходят текстом, как их написал пользователь
-  async execute({ chatId, amount: amountText, from: fromText, to: toText }) {
+  amount: string
+  from: string
+  to: string
+}
+
+export const convertCurrencyUseCase = {
+  async execute({ chatId, amount: amountText, from: fromText, to: toText }: ConvertCurrencyArgs): Promise<void> {
     console.log('/convert', { amount: amountText, from: fromText, to: toText })
     const amount = parseAmount(amountText)
     const from = fromText.toUpperCase()
@@ -18,16 +25,16 @@ export const convertCurrencyUseCase = {
       return
     }
 
-    let found
+    let found: RateLookup
     try {
       found = await frankfurterApiClient.getRate(from, to)
     } catch (error) {
-      console.error(error.message)
+      console.error(error instanceof Error ? error.message : error)
       await telegramApiClient.sendMessage(chatId, convertCurrencyPresenter.serviceError())
       return
     }
 
-    if (found.invalidCurrency) {
+    if ('invalidCurrency' in found) {
       await telegramApiClient.sendMessage(chatId, convertCurrencyPresenter.notFound(found.invalidCurrency))
       return
     }

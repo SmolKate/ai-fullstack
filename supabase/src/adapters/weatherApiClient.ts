@@ -2,15 +2,26 @@ import { config } from '../config.ts'
 
 // Клиент WeatherAPI.com: только HTTP-запросы, без логики бота.
 
+export interface Weather {
+  city: string
+  country: string
+  localtime: string
+  condition: string
+  temperature: number
+  feelsLike: number
+  humidity: number
+  windKph: number
+}
+
 export const weatherApiClient = {
   apiUrl: config.weather.apiUrl,
-  // Ключ из config.mjs (значение в .env); в лог не пишем
+  // Ключ из config.ts (значение в секретах); в лог не пишем
   apiKey: config.weather.apiKey,
   // Код ошибки WeatherAPI «город не найден»
   notFoundCode: 1006,
 
   // Текущая погода в городе. Город не найден — null, другие ошибки — исключение.
-  async getCurrentWeather(city) {
+  async getCurrentWeather(city: string): Promise<Weather | null> {
     const params = new URLSearchParams({ key: this.apiKey, q: city, lang: 'ru' })
     const response = await fetch(`${this.apiUrl}/current.json?${params}`)
     const result = await response.json()
@@ -22,7 +33,7 @@ export const weatherApiClient = {
       throw new Error(`WeatherAPI: ${result.error.message}`)
     }
 
-    const weather = {
+    const weather: Partial<Weather> = {
       city: result?.location?.name,
       country: result?.location?.country,
       // Местное время в городе: "2026-11-11 14:30"
@@ -41,9 +52,10 @@ export const weatherApiClient = {
   },
 
   // Текстовые поля — строки, числовые — конечные числа
-  isValidWeather(weather) {
+  isValidWeather(weather: Partial<Weather>): weather is Weather {
     const texts = [weather.city, weather.country, weather.localtime, weather.condition]
     const numbers = [weather.temperature, weather.feelsLike, weather.humidity, weather.windKph]
-    return texts.every((value) => typeof value === 'string') && numbers.every(Number.isFinite)
+    return texts.every((value) => typeof value === 'string') &&
+      numbers.every((value) => typeof value === 'number' && Number.isFinite(value))
   },
 }

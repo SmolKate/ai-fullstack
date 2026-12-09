@@ -2,6 +2,18 @@ import { config } from '../config.ts'
 
 // Клиент Frankfurter: курсы валют, только HTTP-запросы, без логики бота.
 
+export interface RateResult {
+  rate: number
+  date: string
+}
+
+export interface InvalidCurrencyResult {
+  invalidCurrency: string
+}
+
+// Курс найден или валюта неизвестна
+export type RateLookup = RateResult | InvalidCurrencyResult
+
 export const frankfurterApiClient = {
   apiUrl: config.frankfurter.apiUrl,
   // Код ответа «неизвестная валюта»
@@ -9,13 +21,15 @@ export const frankfurterApiClient = {
 
   // Курс from → to: сколько to дают за 1 from.
   // Неизвестная валюта — { invalidCurrency: 'XXX' }, другие ошибки — исключение.
-  async getRate(from, to) {
-    const response = await fetch(`${this.apiUrl}/rate/${encodeURIComponent(from)}/${encodeURIComponent(to)}`)
+  async getRate(from: string, to: string): Promise<RateLookup> {
+    const response = await fetch(
+      `${this.apiUrl}/rate/${encodeURIComponent(from)}/${encodeURIComponent(to)}`,
+    )
 
     if (response.status === this.invalidCurrencyStatus) {
       // Ответ: { "message": "invalid currency: XXX" }
       const result = await response.json()
-      return { invalidCurrency: result.message.replace('invalid currency:', '').trim() }
+      return { invalidCurrency: String(result.message).replace('invalid currency:', '').trim() }
     }
     if (!response.ok) {
       throw new Error(`Frankfurter: HTTP ${response.status}`)
