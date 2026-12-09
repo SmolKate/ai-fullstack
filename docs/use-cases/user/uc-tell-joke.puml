@@ -1,0 +1,46 @@
+@startuml UC_TellJoke
+title Сценарий — Случайная шутка
+
+actor "Пользователь" as user
+participant "Бот" as system
+
+== Запрос шутки ==
+
+user -> system : Просит шутку, при желании с темой\n/joke или /joke programming
+activate system
+
+note right of system
+    Тема — одно слово, регистр не важен:
+    programming = PROGRAMMING.
+    Без темы — шутка из любой категории.
+    Шутки только безопасные, без неприемлемого
+    для широкой аудитории содержимого.
+end note
+
+alt Шутка найдена, из одной части
+    system --> user : "😄 <текст шутки>"
+else Шутка найдена, из двух частей (завязка и развязка)
+    system --> user : "😄 What do you call a pile of kittens?\n\nA meowntain."
+    note right of system
+        Завязка и развязка
+        разделены пустой строкой
+    end note
+else Лишние слова после темы (/joke programming please)
+    system --> user : "🤔 Не понял запрос.\nФормат: /joke или /joke <категория>\nНапример: /joke programming"
+else Для темы нет шуток (/joke foo)
+    system --> user : "❌ Не нашёл шуток в категории «foo».\nФормат: /joke или /joke <категория>\nНапример: /joke programming"
+else Шутки сейчас получить нельзя
+    system --> user : "⚠️ Сервис шуток сейчас недоступен, попробуй позже."
+    note right of system
+        Остальные команды
+        продолжают работать
+    end note
+end
+deactivate system
+
+note over user, system
+    Шутки приходят на языке источника (английском),
+    бот их не переводит
+end note
+
+@enduml

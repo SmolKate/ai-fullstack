@@ -1,0 +1,25 @@
+@startuml UC_StartBot
+title Сценарий — Знакомство с ботом
+
+actor "Пользователь" as user
+participant "Бот" as system
+
+== Первое обращение ==
+
+user -> system : Запускает бота командой /start
+activate system
+
+alt В профиле Telegram указано имя
+    system --> user : "👋 Привет, Аня! Я умею конвертировать валюты, показывать погоду, шутить и присылать фото собак.\nПопробуй, например:\n/convert 100 USD EUR\n/weather Минск\n/joke programming\n/dog"
+else Имени в профиле нет
+    system --> user : "👋 Привет! Я умею конвертировать валюты, показывать погоду, шутить и присылать фото собак.\nПопробуй, например:\n/convert 100 USD EUR\n/weather Минск\n/joke programming\n/dog"
+end
+deactivate system
+
+note right of system
+    Регистр команды не важен: /START = /start.
+    В группе команда работает и с именем бота:
+    /start@ИмяБота
+end note
+
+@enduml

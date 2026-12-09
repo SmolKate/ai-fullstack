@@ -1,0 +1,30 @@
+@startuml C4_Deployment
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Deployment.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Deployment — Telegram bot (local development)
+
+' 1. Пользователь (разработчик пишет боту сам) и внешние системы
+Person(user, "Developer", "Runs the bot locally and messages it in Telegram")
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev/v2")
+System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
+
+' 2. Публичный адрес ngrok = PUBLIC_URL в .env
+Deployment_Node(ngrokCloud, "ngrok cloud", "ngrok", "Public HTTPS address *.ngrok-free.dev")
+
+Deployment_Node(laptop, "Developer machine", "macOS / Linux / Windows") {
+  Deployment_Node(ngrokAgent, "ngrok agent", "npm run tunnel", "Keeps the tunnel to ngrok cloud open")
+  Container(app, "Bot application", "Node.js 26, Hono, @hono/node-server", "npm start or npm run debug. Listens on localhost:3000, receives the Telegram webhook, routes commands and runs bot scenarios")
+}
+
+' 3. Связи
+Rel(user, telegram, "Sends messages, reads replies", "Telegram client")
+Rel_D(telegram, ngrokCloud, "POST /telegram/webhook", "HTTPS")
+Rel_D(ngrokCloud, ngrokAgent, "Forwards the request", "ngrok tunnel")
+Rel_D(ngrokAgent, app, "Forwards the request", "HTTP, localhost:3000")
+Rel(app, telegram, "setWebhook, sendMessage", "HTTPS, JSON")
+Rel(app, frankfurter, "GET /rate/{from}/{to}", "HTTPS, JSON")
+Rel(app, weather, "GET /current.json", "HTTPS, JSON")
+@enduml

@@ -1,0 +1,38 @@
+@startuml UC_JokeCategories
+title Сценарий — Категории шуток
+
+actor "Пользователь" as user
+participant "Бот" as system
+
+== Запрос категорий ==
+
+user -> system : Просит список категорий шуток\n/joke_categories
+activate system
+
+note right of system
+    Слова после команды игнорируются:
+    /joke_categories пожалуйста = /joke_categories.
+    Список нужен, чтобы выбрать тему
+    для команды /joke.
+end note
+
+alt Категории получены
+    system --> user : "🎭 Категории шуток:\n• Any\n• Misc\n• Programming\n• Pun\n• Spooky\n• Christmas\n\nФормат: /joke <категория>\nНапример: /joke programming"
+    note right of system
+        Any — любая категория.
+        Категорию Dark не показываем:
+        в безопасном режиме шуток в ней нет,
+        и /joke с ней всё равно не найдёт шутку.
+        Названия категорий не переводим:
+        их же передают команде /joke.
+    end note
+else Категории сейчас получить нельзя
+    system --> user : "⚠️ Сервис шуток сейчас недоступен, попробуй позже."
+    note right of system
+        Остальные команды
+        продолжают работать
+    end note
+end
+deactivate system
+
+@enduml

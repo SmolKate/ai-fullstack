@@ -477,13 +477,10 @@
   // function can be called without an Authorization header. Both functions below
   // use `withSupabase({ auth: "none" })`, i.e. they are intentionally public.
   "functions": {
-    "hello-world": {
+    "telegram-bot": {
       "verify_jwt": false
     },
-    "ping-pong": {
-      "verify_jwt": false
-    },
-    "telegram-pong": {
+    "telegram-webhook": {
       "verify_jwt": false
     }
   },

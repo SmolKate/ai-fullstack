@@ -1,0 +1,25 @@
+@startuml C4_Context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Level 1. System Context — Telegram bot
+
+Person(user, "User", "Messages the bot in Telegram: /start, /convert, /weather, /joke, /joke_categories, /dog or anything else")
+
+System(bot, "Telegram bot", "Greets the user, converts an amount between two currencies, shows the current weather in a city, tells a joke, lists joke categories, sends a random dog photo; replies with the command list to anything else")
+
+System_Ext(telegram, "Telegram Bot API", "Delivers user messages to the bot and bot replies (text and photos) to the user")
+System_Ext(frankfurter, "Frankfurter API", "Exchange rate between two currencies, no key")
+System_Ext(weather, "WeatherAPI.com", "Current weather in a city, personal API key")
+System_Ext(jokeapi, "JokeAPI", "Random safe joke, any or chosen category, and the list of categories, no key")
+System_Ext(dogapi, "Dog CEO API", "Random dog photo URL, no key")
+
+Rel(user, telegram, "Sends messages, reads replies", "Telegram client")
+Rel(telegram, bot, "Sends updates", "HTTPS webhook")
+Rel(bot, telegram, "Registers the webhook, sends replies", "HTTPS, JSON")
+Rel(bot, frankfurter, "Requests the rate from → to", "HTTPS, JSON")
+Rel(bot, weather, "Requests current weather", "HTTPS, JSON")
+Rel(bot, jokeapi, "Requests a joke or the list of categories", "HTTPS, JSON")
+Rel(bot, dogapi, "Requests a random photo URL", "HTTPS, JSON")
+@enduml

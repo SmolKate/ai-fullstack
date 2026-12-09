@@ -1,0 +1,22 @@
+@startuml UC_GetCommandList
+title Сценарий — Подсказка со списком команд
+
+actor "Пользователь" as user
+participant "Бот" as system
+
+== Непонятный запрос ==
+
+user -> system : Пишет обычный текст («привет»),\nнеизвестную команду (/foo)\nили отправляет стикер / фото
+activate system
+system --> user : "Рад буду помочь, выбери команду:\n/convert <сумма> <из валюты> <в валюту> — конвертация, например /convert 100 USD EUR\n/weather <город> — погода сейчас, например /weather Минск\n/joke [категория] — шутка, например /joke programming\n/joke_categories — категории шуток\n/dog — случайное фото собаки"
+deactivate system
+
+note right of system
+    Бот никогда не оставляет пользователя
+    без ответа и больше не повторяет
+    его сообщения («эхо»).
+    Отредактированные сообщения
+    бот оставляет без ответа.
+end note
+
+@enduml
