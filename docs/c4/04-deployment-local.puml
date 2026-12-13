@@ -13,10 +13,10 @@ System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com/v1")
 System_Ext(jokeapi, "JokeAPI", "v2.jokeapi.dev")
 System_Ext(dogapi, "Dog CEO API", "dog.ceo/api")
 
-' 2. Публичный адрес ngrok = TELEGRAM_WEBHOOK_URL в секретах
+' 2. Публичный адрес ngrok = TELEGRAM_WEBHOOK_URL в supabase/.env
 Deployment_Node(ngrokCloud, "ngrok cloud", "ngrok", "Public HTTPS address *.ngrok-free.dev")
 
-Deployment_Node(laptop, "Developer machine", "macOS / Linux / Windows", "supabase start + supabase functions serve (Docker), ngrok http 54321") {
+Deployment_Node(laptop, "Developer machine", "macOS / Linux / Windows", "supabase start + supabase functions serve --env-file supabase/.env (Docker), ngrok http 54321") {
   Deployment_Node(ngrokAgent, "ngrok agent", "ngrok http 54321", "Keeps the tunnel to ngrok cloud open")
   Container(botFunction, "telegram-bot", "Supabase Edge Function, Deno 2, TypeScript", "Listens on localhost:54321, receives the Telegram webhook, routes commands and runs bot scenarios")
   Container(webhookFunction, "telegram-webhook", "Supabase Edge Function, Deno 2, TypeScript", "Registers the webhook in Telegram once")

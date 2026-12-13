@@ -1,0 +1,56 @@
+{
+  "tasks": {
+    "dev": {
+      "description": "Поднять всё для локальной работы бота: Supabase, ngrok, functions serve, вебхук и health-check; уже запущенное переиспользуется.",
+      "command": "deno run -A scripts/dev.ts"
+    },
+    "dev:check": {
+      "description": "Показать план действий dev без запуска процессов (--dry-run).",
+      "command": "deno run -A scripts/dev.ts --dry-run"
+    },
+    "start:dev": {
+      "description": "Поднять минимальный локальный Supabase: Postgres, Kong, Studio, pg-meta, analytics и vector (6 контейнеров).",
+      "command": "npx supabase start -x gotrue,realtime,storage-api,imgproxy,mailpit,postgrest,supavisor,edge-runtime"
+    },
+    "start:debug": {
+      "description": "Поднять минимальный локальный Supabase с debug-логами CLI (--debug).",
+      "command": "npx supabase start --debug -x gotrue,realtime,storage-api,imgproxy,mailpit,postgrest,supavisor,edge-runtime"
+    },
+    "serve:dev": {
+      "description": "Запустить Edge Functions локально с секретами из supabase/.env; поднимает edge-runtime.",
+      "command": "npx supabase functions serve --env-file supabase/.env"
+    },
+    "serve:debug": {
+      "description": "Запустить Edge Functions с debug-логами CLI и инспектором Deno на порту 8083 (--debug --inspect).",
+      "command": "npx supabase functions serve --env-file supabase/.env --debug --inspect"
+    },
+    "tunnel:dev": {
+      "description": "Открыть публичный HTTPS-туннель ngrok на локальный API :54321 для Telegram; лог в stdout, без TUI.",
+      "command": "ngrok http 54321 --log=stdout --log-format=logfmt"
+    },
+    "webhook:dev": {
+      "description": "Зарегистрировать вебхук Telegram через локальную функцию telegram-webhook (нужны serve:dev и tunnel:dev).",
+      "command": "curl -sS --max-time 20 http://127.0.0.1:54321/functions/v1/telegram-webhook"
+    },
+    "health:dev": {
+      "description": "Проверить, что функция telegram-bot отвечает (GET health-check).",
+      "command": "curl -sS --max-time 5 http://127.0.0.1:54321/functions/v1/telegram-bot"
+    },
+    "logs:dev": {
+      "description": "Смотреть логи контейнера edge-runtime в реальном времени.",
+      "command": "docker logs -f supabase_edge_runtime_supabase"
+    },
+    "status:dev": {
+      "description": "Показать статус локального стека Supabase.",
+      "command": "npx supabase status"
+    },
+    "stop:dev": {
+      "description": "Остановить локальный стек Supabase (данные сохраняются в volume).",
+      "command": "npx supabase stop"
+    },
+    "config:validate": {
+      "description": "Проверить supabase/config.toml.",
+      "command": "npx supabase config validate"
+    }
+  }
+}

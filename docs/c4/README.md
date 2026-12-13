@@ -114,8 +114,8 @@
 **Сценарий `/dog`:** `showDogPhotoUseCase` получает адрес картинки у `dogApiClient` и отправляет её через `telegramApiClient.sendPhoto`. Ошибки различаются:
 сервис фото не ответил — `serviceError`; адрес получен, но Telegram отклонил `sendPhoto` — `sendError`. Оба текста уходят через `sendMessage`.
 
-**Настройки** на диаграммах не показаны. Значения берутся из переменных окружения: локально — из `supabase/functions/.env` (или `--env-file`), в облаке — из секретов проекта (`supabase secrets set ...`).
-[`../../src/config.ts`](../../src/config.ts) читает `Deno.env` и экспортирует один объект `config` с группами по сервисам; каждый модуль импортирует его сам.
+**Настройки** на диаграммах не показаны. Значения берутся из переменных окружения: локально — из `supabase/.env` (передаётся в `functions serve` через `--env-file`), в облаке — из секретов проекта (`supabase secrets set ...`).
+[`../../supabase/src/config.ts`](../../supabase/src/config.ts) читает `Deno.env` и экспортирует один объект `config` с группами по сервисам; каждый модуль импортирует его сам.
 Обязательные переменные: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_URL`, `TELEGRAM_WEBHOOK_SECRET`, `WEATHER_API_KEY`; если какой-то нет, функция не стартует и пишет в лог, каких имён не хватает.
 Для новых сервисов нужны группы `config.jokeApi` и `config.dogApi` с `apiUrl` — ключей у них нет, новых переменных не появляется.
 Секрет вебхука не генерируется при запуске: он приходит из `TELEGRAM_WEBHOOK_SECRET`, и его же `telegram-webhook` передаёт в Telegram как `secret_token`, а `telegramRouter` сверяет с заголовком.
@@ -133,10 +133,12 @@
 
 **Что важно — локально:**
 
-- Функции запускаются на машине разработчика: `supabase start`, затем `supabase functions serve` (нужен Docker — edge runtime работает в контейнере), слушают `localhost:54321`.
-- Telegram не может достучаться до `localhost`, поэтому рядом запущен ngrok (`ngrok http 54321`): публичный адрес `*.ngrok-free.dev` указывается в `TELEGRAM_WEBHOOK_URL`.
+- Всё вместе запускает `deno task dev`: проверяет стек и туннель, переиспользует уже запущенное, обновляет `supabase/.env`, поднимает функции и ставит вебхук; план без запуска — `deno task dev:check`.
+- Функции запускаются на машине разработчика: `supabase start`, затем `supabase functions serve --env-file supabase/.env` (нужен Docker — edge runtime работает в контейнере), слушают `localhost:54321`.
+- Telegram не может достучаться до `localhost`, поэтому рядом запущен ngrok (`ngrok http 54321 --log=stdout`, без TUI): публичный адрес `*.ngrok-free.dev` указывается в `TELEGRAM_WEBHOOK_URL` в `supabase/.env`.
+- ngrok можно держать в отдельном терминале (`deno task tunnel:dev`): `deno task dev` найдёт туннель через API и не будет поднимать второй.
 - Запрос идёт Telegram → ngrok cloud → ngrok agent → edge-функция на `localhost:54321`.
-- Вебхук ставит `telegram-webhook`: один `GET` после запуска, адрес и секрет — из секретов.
+- Вебхук ставит `telegram-webhook`: один `GET` после запуска, адрес и секрет — из `supabase/.env`.
 
 **Что важно — продакшен:**
 
